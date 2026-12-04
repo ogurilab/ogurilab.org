@@ -126,6 +126,7 @@ jobs:
         run: npm ci
 
       - name: Fetch Cosense pages
+        id: fetch
         run: npx cosense-site fetch
 
       - name: Build
@@ -204,7 +205,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FETCH_OUTCOME: ${{ steps.fetch.outcome }}
           DOCTOR_OUTCOME: ${{ steps.doctor.outcome }}
+        # 案内は止まった箇所で書き分ける。skip_doctor は doctor より手前の失敗には
+        # 効かないので、doctor で止まったときにだけ示す (Cosense 障害時に #122 で
+        # 効かない案内を出していた)。
         run: |
           gh label create deploy-blocked --force --color B60205 \
             --description "自動デプロイが失敗して公開が止まっている"
@@ -215,8 +220,13 @@ jobs:
           fi
           if [ "$DOCTOR_OUTCOME" = "failure" ]; then
             cause="公開前ゲート (\`cosense-site doctor\`) が fail を返したため、公開を止めました。Cosense 側の内容を直せば、次の cron で自動的に復帰します。"
+            next="承知のうえで公開したい場合は、deploy website を \`skip_doctor: true\` 付きで手動実行してください。"
+          elif [ "$FETCH_OUTCOME" = "failure" ]; then
+            cause="Cosense からページを取得できなかったため、公開まで到達しませんでした。Cosense の障害 (API の 5xx など) やネットワークの不調が考えられます。"
+            next="Cosense 側が原因なら、こちらで直すものはありません。cron が 10 分ごとに再試行するので、Cosense が戻れば自動的に復帰します。成功した run を確認してから close してください。doctor より手前で止まっているので、\`skip_doctor\` 付きの手動実行は効きません。"
           else
-            cause="doctor 以外のステップが失敗したため、公開まで到達しませんでした。"
+            cause="Cosense の取得と doctor 以外のステップが失敗したため、公開まで到達しませんでした。"
+            next="失敗した run のログで原因を確かめてください。doctor より手前で止まった場合、\`skip_doctor\` 付きの手動実行は効きません。"
           fi
           cat > "$RUNNER_TEMP/body.md" <<MD
           $cause
@@ -225,7 +235,7 @@ jobs:
           - サイトは直前のデプロイをそのまま配信し続けています (巻き戻ってはいません)
           - 直したらこの Issue を close してください
 
-          承知のうえで公開したい場合は、deploy website を \`skip_doctor: true\` 付きで手動実行してください。
+          $next
           MD
           gh issue create --title "deploy: 自動デプロイが失敗して公開が止まっています" \
             --label deploy-blocked --body-file "$RUNNER_TEMP/body.md"
