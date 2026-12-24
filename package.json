@@ -9,7 +9,8 @@
     "preview": "astro preview",
     "fetch": "cosense-site fetch",
     "validate": "cosense-site validate",
-    "doctor": "cosense-site doctor"
+    "doctor": "cosense-site doctor",
+    "test": "vitest run"
   },
   "dependencies": {
     "@cosense-site-kit/astro": "^0.2.4",
@@ -23,5 +24,8 @@
   },
   "overrides": {
     "esbuild": ">=0.28.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

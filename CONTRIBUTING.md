@@ -35,6 +35,7 @@ main が唯一の長命ブランチです (GitHub Flow)。
 3. 手元で検証する
 
    ```bash
+   npm test
    npm run build
    npm run doctor
    ```

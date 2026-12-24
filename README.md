@@ -8,7 +8,7 @@
 - **デプロイ**: Cloudflare Pages（プロジェクト `ogurilab-org` + 独自ドメイン ogurilab.org）。`.github/workflows/deploy.yml` が 10 分ごとの cron で Cosense と main の変更を確かめ、変更があれば再フェッチ→ビルド→`doctor`→公開（[ADR 0004](./docs/decisions/0004-frequent-cron-with-change-check.md)・[0006](./docs/decisions/0006-cron-every-10-minutes.md)）。
   Cloudflare 側の Git 連携によるビルドは**意図的に無効化**している（`deployments_enabled: false`）。Cosense の編集は git のコミットを生まないため push 起点のビルドでは記事の更新を拾えず、定期実行できる Actions 側に公開経路を一本化している。再有効化すると公開経路が二重になるので注意。
   この設定の反映として、Cloudflare ダッシュボード（Workers & Pages）にはオレンジのアイコンと**「デプロイが一時停止されました」（Deployments paused）が常時表示される**。これは異常ではなく、Git 連携によるビルドを止めてある状態を指している。`wrangler pages deploy` による公開はこの表示と無関係に動くため、公開が生きているかは Actions の `deploy website` の実行結果で判断する。
-- **CI**: `.github/workflows/ci.yml` が PR ごとにビルド検証（fetch→ビルド→`doctor`）を回す。公開はしない。
+- **CI**: `.github/workflows/ci.yml` が PR ごとにユニットテストとビルド検証（fetch→ビルド→`doctor`）を回す。公開はしない。
   `doctor` は結果をログに残すだけで PR を落とさない（fail 条件のほとんどが Cosense 側の編集起因で、コード変更と無関係に赤くなるため）。
   コンテンツを検査するゲートは、コンテンツを公開する経路である `deploy.yml` 側に置いている（下記）。
 
@@ -55,6 +55,7 @@ npm run dev     # http://localhost:4321
 | `npm run fetch` | Cosense から再フェッチ |
 | `npm run build` | fetch + `astro build` → `dist/` |
 | `npm run preview` | ビルド結果のプレビュー |
+| `npm test` | `theme/lib/` のユニットテスト（Cosense にはアクセスしない。[ADR 0007](./docs/decisions/0007-unit-tests-for-theme-logic.md)） |
 | `npm run validate` | 中間データの検証 |
 | `npm run doctor` | 公開前チェック（公開 0 件・参照切れ・slug 衝突など。`deploy.yml` のゲートと同じもの） |
 

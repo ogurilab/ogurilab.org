@@ -42,6 +42,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Cosense にはアクセスしない。Cosense 起因で fetch / build が落ちた PR でも
+      # 結果が見えるよう、fetch より前に置く (ADR 0007)。
+      - name: Unit test
+        run: npm test
+
       # astro build も同じパイプライン (Cosense の list → 差分 fetch) を内部で回すので
       # このステップは必須ではない。それでも deploy.yml と同じ 2 段にしてあるのは、
       # Cosense 起因の失敗とビルド起因の失敗をステップ単位で切り分けたいから。

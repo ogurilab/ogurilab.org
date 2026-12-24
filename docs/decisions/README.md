@@ -16,3 +16,4 @@
 | [0004](./0004-frequent-cron-with-change-check.md) | cron を 15 分間隔にし、変更検知でビルドを省く | 間隔のみ置換 (→ 0005) |
 | [0005](./0005-cron-every-3-hours.md) | cron の間隔を 3 時間に広げる | 置換 (→ 0006) |
 | [0006](./0006-cron-every-10-minutes.md) | cron の間隔を 10 分に詰める | 有効 |
+| [0007](./0007-unit-tests-for-theme-logic.md) | theme/lib/ のロジックだけを vitest でテストする | 有効 |
