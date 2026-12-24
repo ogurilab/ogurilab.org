@@ -22,6 +22,7 @@ ogurilab.org 固有の文脈だけを書く。開発フローと共通規約は�
 
 ```bash
 npm run build     # fetch + astro build。まずこれが通ることを確認する
+npm test          # theme/lib/ のユニットテスト (Cosense にはアクセスしない)
 npm run doctor    # 公開前ゲートと同じ検査 (公開 0 件・参照切れ・slug 衝突)
 npm run validate  # 中間データの検証
 ```
