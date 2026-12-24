@@ -8,7 +8,7 @@
 - **デプロイ**: Cloudflare Pages（プロジェクト `ogurilab-org` + 独自ドメイン ogurilab.org）。`.github/workflows/deploy.yml` が 10 分ごとの cron で Cosense と main の変更を確かめ、変更があれば再フェッチ→ビルド→`doctor`→公開（[ADR 0004](./docs/decisions/0004-frequent-cron-with-change-check.md)・[0006](./docs/decisions/0006-cron-every-10-minutes.md)）。
   Cloudflare 側の Git 連携によるビルドは**意図的に無効化**している（`deployments_enabled: false`）。Cosense の編集は git のコミットを生まないため push 起点のビルドでは記事の更新を拾えず、定期実行できる Actions 側に公開経路を一本化している。再有効化すると公開経路が二重になるので注意。
   この設定の反映として、Cloudflare ダッシュボード（Workers & Pages）にはオレンジのアイコンと**「デプロイが一時停止されました」（Deployments paused）が常時表示される**。これは異常ではなく、Git 連携によるビルドを止めてある状態を指している。`wrangler pages deploy` による公開はこの表示と無関係に動くため、公開が生きているかは Actions の `deploy website` の実行結果で判断する。
-- **CI**: `.github/workflows/ci.yml` が PR ごとにユニットテストとビルド検証（fetch→ビルド→`doctor`）を回す。公開はしない。
+- **CI**: `.github/workflows/ci.yml` が PR ごとにユニットテスト・ビルド検証（fetch→ビルド→`doctor`）・型検査を回す。公開はしない。
   `doctor` は結果をログに残すだけで PR を落とさない（fail 条件のほとんどが Cosense 側の編集起因で、コード変更と無関係に赤くなるため）。
   コンテンツを検査するゲートは、コンテンツを公開する経路である `deploy.yml` 側に置いている（下記）。
 
@@ -56,6 +56,7 @@ npm run dev     # http://localhost:4321
 | `npm run build` | fetch + `astro build` → `dist/` |
 | `npm run preview` | ビルド結果のプレビュー |
 | `npm test` | `theme/lib/` のユニットテスト（Cosense にはアクセスしない。[ADR 0007](./docs/decisions/0007-unit-tests-for-theme-logic.md)） |
+| `npm run check` | 型検査（`astro check`。[ADR 0008](./docs/decisions/0008-type-check-in-ci.md)） |
 | `npm run validate` | 中間データの検証 |
 | `npm run doctor` | 公開前チェック（公開 0 件・参照切れ・slug 衝突など。`deploy.yml` のゲートと同じもの） |
 
@@ -70,25 +71,77 @@ Cosense ページの `#template/<名前>` タグで割り当てます。
 | `sections` | セクションを積み上げた案内ページ（About / Research など）→ [書き方](./docs/sections-template.md) |
 | `members` | `code:members.yaml` からのメンバー一覧 |
 | `publications` | `code:publications.yaml` からの論文一覧 |
+| `contact` | 問い合わせ先をカードで並べるページ。題名が `Contact` なら指定しなくても使われる |
 
-## トップページ（一画面のハブ）
+## トップページ
 
-トップは **スクロールしない 1 画面** で、研究室名＋ミッションを示し、各ページ（About / News / Members / Publications / Contact / Join）へ振り分けるだけの入口です。詳しい内容は各ページが持ちます。
+トップの中身はすべて Cosense から作られます。
 
-- 背景は GPU 描画の生成的フィールド（自作 WebGL シェーダー、`components/ShaderHero.astro`）。カーソルに反応し、非対応環境・省データ・`prefers-reduced-motion` では静止にフォールバックします。
-- 見出し下の一文（ミッション）は **ホームページ（`.site` の `home.page` = `Welcome`）の最後の段落**を自動表示します。差し替えたいときは `Welcome` を編集してください。
-- 下部の行き先カードは **ナビ（`.site` の `nav`）と同じ並び**です。順番やラベルはナビを直せば連動します。
+| 場所 | 元になる Cosense の内容 |
+|---|---|
+| 見出し下の文章 | ホームページ（`.site` の `home.page` = `Welcome`）の段落すべて |
+| News | `.site` の `posts.tag` が付いたページの新しい順（件数は `posts.limit`） |
+| About | About ページの Mission / Vision の見出しと、その下の小見出し・段落 |
+| Gallery | ホームページに貼った画像。足りない分はニュースの画像で補う |
 
-### Join（学生の方へ）を出すには
+## `.site` で変えられる表示
 
-`Join` というタイトルのページを作り `#publish` を付けると、行き先に **Join** カードが自動で増えます（配属を考える学生・大学院志望・見学歓迎などの内容を想定）。別タイトルにしたいときは `.site` の `code:site.yaml` で:
+`code:site.yaml` に書くと、リポジトリを触らずに変えられます。どれも省略でき、省略すると下の値になります。
 
 ```yaml
-join:
-  page: 学生の方へ     # 既定は Join
+about:                 # トップの About 欄
+  page: About          # 元にするページ。省略時はナビの About が指すページ
+  mission: Mission     # この文字を含む見出しを理念として読む
+  vision: Vision       # この文字を含む見出しを柱の一覧として読む
+talks:
+  tag: 対外発表         # Research の「最近の発表」に並べるニュースのタグ
+labels:                # 見出しに添える文字
+  intro: Digital Culture Lab.      # 起動画面。省略時はサイト説明の最初の 1 文
+  home_news: 最近の活動
+  home_about: 研究室について
+  home_gallery: 研究室の様子
+  contact_title: お問い合わせ
+  news_caption: 研究室の活動
+  news_description: ニュース・お知らせ
+  gallery_caption: 研究室の記録
+  gallery_description: 研究室の活動・発表で使われた画像のアーカイブ
+  nav:                 # ナビの項目に添える訳
+    About: 研究室について
+favicon: https://example.com/icon.png   # 画像の URL か、画像のあるページ名。省略時は public/favicon.png
 ```
 
-> 写真ページ（`Gallery`）や「主な研究・作品」ショーケースは、以前の版でトップに載せていましたが、1 画面ハブ化に伴いトップからは外しました（各ページ側で活用できます）。
+「最近の発表」には、タグが無くても題名に「発表しました」を含むニュースが並びます。
+
+## 業績とメンバーの書き方
+
+次の項目を書くと、その値がそのまま使われます。書かなければ、これまでどおり文字列の書き方から判定します。
+
+```yaml
+# code:publications.yaml
+publications:
+  - year: 2026.05
+    authors: 山田太郎, 佐藤花子
+    title: 論文の題名
+    source: 情報処理学会研究報告, Vol.2026-DCC-43, No.6, pp.1-7
+    event: 第43回情報処理学会DCC研究会   # 一覧でまとめる発表先の名前
+awards:
+  - year: 2026
+    authors: 山田太郎, 佐藤花子
+    title: 論文の題名                     # publications と同じ題名なら論文にも受賞が付く
+    source: 全国大会2026 学生奨励賞       # 賞の正式な名前
+    prize: 学生奨励賞                     # 論文の一覧に添える短い名前
+```
+
+```yaml
+# code:members.yaml
+groups:
+  - name: 卒業生
+    alumni: true          # 卒業年度ごとに分けて並べる
+    members:
+      - name: 山田太郎
+        role: 学士
+        graduated: 2025   # 卒業した年度
+```
 
 ## ライセンス
 

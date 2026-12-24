@@ -9,7 +9,10 @@ import YearSelect from "../components/YearSelect.astro";
 import { responsiveImage } from "../lib/photos";
 import { ordinal, splitSections } from "../lib/sections";
 import { inlineText } from "../lib/content";
-import { newsSummary } from "../lib/news";
+import { dateParts } from "../lib/dates";
+import { navGloss } from "../lib/nav-gloss";
+import { isTalk, newsSummary } from "../lib/news";
+import { siteLabels, talksTag } from "../lib/site-options";
 import options from "virtual:cosense-theme-lab/options";
 import { hasTag, loadStructure } from "@cosense-site-kit/theme-utils";
 import type { CosenseBlock, InlineNode } from "@cosense-site-kit/core";
@@ -110,16 +113,15 @@ const titled = sections.filter((s) => s.title);
 const numberOf = new Map(titled.map((s, i) => [s, String(i + 1).padStart(2, "0")]));
 const showNumbers = titled.length >= 3;
 
-// Link labels for the "links" row: nav pages get their Japanese name.
-const LINK_JA: Record<string, string> = {
-  research: "研究",
-  members: "メンバー",
-  "members data": "メンバー",
-  publications: "業績",
-  news: "ニュース",
-  contact: "お問い合わせ",
-  about: "研究室について",
-  gallery: "ギャラリー",
+// Link labels for the "links" row: a page in the nav gets the Japanese gloss of
+// its nav label, the same one the header shows.
+const structure = await loadStructure();
+const navGlosses = siteLabels(structure).nav;
+const navNameOf = (title: string): { label: string; ja?: string } => {
+  const item = structure.nav.find((n) => "page" in n && n.page === title);
+  const label = item?.label ?? title;
+  const gloss = navGloss(label, "", "/", navGlosses);
+  return { label, ja: gloss?.lang === "ja" ? gloss.text : undefined };
 };
 
 const pageLinksIn = (nodes: InlineNode[]): string[] => {
@@ -135,9 +137,9 @@ const pageLinksIn = (nodes: InlineNode[]): string[] => {
 };
 
 // "Works" lists: a prose section made of sub-headings (年度) each followed by
-// `[name] [title]` lines. Drawn as a year-switchable list of titles with the
+// `[name] [title]` lines, optionally led by a kind ("研究 [name] [title]"). Drawn as a year-switchable list of titles with the
 // author's name under each, instead of a raw bullet list of links.
-interface Work { name: string; title: string }
+interface Work { name: string; title: string; kind?: string }
 interface WorkGroup { label: string; works: Work[] }
 function worksOf(blocks: CosenseBlock[]): WorkGroup[] | null {
   const groups: WorkGroup[] = [];
@@ -151,7 +153,9 @@ function worksOf(blocks: CosenseBlock[]): WorkGroup[] | null {
     if (b.type === "list" && current) {
       const links = pageLinksIn(b.children);
       if (links.length < 2) return null;
-      current.works.push({ name: links[0], title: links[1] });
+      const first = b.children.findIndex((n) => n.type === "pageLink");
+      const kind = first > 0 ? inlineText(b.children.slice(0, first)).trim() : "";
+      current.works.push({ name: links[0], title: links[1], kind: kind || undefined });
       continue;
     }
     return null; // anything else: leave the section as prose
@@ -177,15 +181,17 @@ function soleLinkOf(blocks: CosenseBlock[]): string | null {
   if (inlineText(only.children).trim().length > 60) return null;
   return links[0];
 }
-const structure = await loadStructure();
 const newsTag = structure.posts?.tag ?? options.newsTag;
 const recentTalks = all
   .filter((e) => hasTag(e.data.tags, newsTag))
   .map((e) => newsSummary(e))
-  .filter((n) => /発表/.test(n.title))
+  .filter((n) => isTalk(n, talksTag(structure)))
   .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))
   .slice(0, 4);
-const pad = (n: number) => String(n).padStart(2, "0");
+const ymOf = (d: Date) => {
+  const { year, month } = dateParts(d);
+  return `${year}.${month}`;
+};
 
 // Not every page's summary earns a place on a card:
 //   - a page whose first line is an image or a bare link has that raw
@@ -264,11 +270,14 @@ function usableSummary(summary: string | null | undefined, title: string): strin
                               ) : (
                                 <span class="works__title">{w.title}</span>
                               )}
-                              {n ? (
-                                <a class="works__name" href={path(n.slug)}>{w.name}</a>
-                              ) : (
-                                <span class="works__name">{w.name}</span>
-                              )}
+                              <span class="works__by">
+                                {w.kind && <span class="works__kind">{w.kind}</span>}
+                                {n ? (
+                                  <a class="works__name" href={path(n.slug)}>{w.name}</a>
+                                ) : (
+                                  <span class="works__name">{w.name}</span>
+                                )}
+                              </span>
                             </li>
                           );
                         })}
@@ -288,7 +297,7 @@ function usableSummary(summary: string | null | undefined, title: string): strin
                         <li class="talks__item">
                           {n.date && (
                             <time class="talks__date" datetime={n.date.toISOString()}>
-                              {n.date.getFullYear()}.{pad(n.date.getMonth() + 1)}
+                              {ymOf(n.date)}
                             </time>
                           )}
                           <a class="talks__title" href={path(n.slug)}>{n.title}</a>
@@ -353,13 +362,13 @@ function usableSummary(summary: string | null | undefined, title: string): strin
               {section.items.map((item) => {
                 const ref = item.page ? linked.get(item.page) : undefined;
                 const href = item.href ?? (ref ? path(ref.slug) : undefined);
-                const ja = LINK_JA[item.title.trim().toLowerCase()];
+                const { label: navLabel, ja } = navNameOf(item.title.trim());
                 const label = ja ?? item.title.replace(/\s*[（(]\d{4}-\d{2}-\d{2}[）)]\s*$/, "");
                 return href ? (
                   <li>
                     <a class="sx-cta" href={href} {...(item.href ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                       <span class="sx-cta__title">{label}</span>
-                      {ja && <span class="sx-cta__text">{item.title.replace(/\s*data$/i, "")}</span>}
+                      {ja && <span class="sx-cta__text">{navLabel}</span>}
                       <span class="sx-cta__arrow" aria-hidden="true">→</span>
                     </a>
                   </li>
@@ -998,8 +1007,16 @@ function usableSummary(summary: string | null | undefined, title: string): strin
   }
   a.works__title { transition: color 0.2s var(--ease); }
   a.works__title:hover { color: var(--color-accent); }
+  .works__by {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+  .works__kind {
+    font-size: 0.75rem;
+    color: var(--color-text-faint);
+  }
   .works__name {
-    align-self: flex-start;
     font-size: 0.75rem;
     color: var(--color-text-muted);
     text-decoration: none;

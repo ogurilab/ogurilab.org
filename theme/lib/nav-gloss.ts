@@ -36,8 +36,16 @@ export interface Gloss {
   lang: "ja" | "en";
 }
 
-export function navGloss(label: string, href: string, base = "/"): Gloss | undefined {
+/** `overrides` (`.site` labels.nav, keyed by lower-cased label) win over the built-in glosses. */
+export function navGloss(
+  label: string,
+  href: string,
+  base = "/",
+  overrides: Record<string, string> = {},
+): Gloss | undefined {
   const l = label.trim();
+  const given = overrides[l.toLowerCase()];
+  if (given) return { text: given, lang: /^[\x20-\x7e]+$/.test(given) ? "en" : "ja" };
   if (/^[\x20-\x7e]+$/.test(l)) {
     const ja = JA_FOR[l.toLowerCase()];
     return ja ? { text: ja, lang: "ja" } : undefined;

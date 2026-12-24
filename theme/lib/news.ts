@@ -1,5 +1,7 @@
-import type { CosenseBlock, InlineNode } from "@cosense-site-kit/core";
-import { isPublicTag } from "@cosense-site-kit/theme-utils";
+import type { CosenseBlock } from "@cosense-site-kit/core";
+import { hasTag, isPublicTag } from "@cosense-site-kit/theme-utils";
+import { firstParagraph } from "./content";
+import { dateParts } from "./dates";
 
 export interface NewsSummary {
   title: string;
@@ -12,43 +14,6 @@ export interface NewsSummary {
   /** Public tags on the page (control/date tags filtered out). The news tag
    *  itself stays in here — strip it at the call site if it's redundant. */
   tags: string[];
-}
-
-function inlineToText(nodes: InlineNode[]): string {
-  let out = "";
-  for (const n of nodes) {
-    switch (n.type) {
-      case "text":
-        out += n.value;
-        break;
-      case "strong":
-      case "emphasis":
-      case "strikethrough":
-      case "link":
-        out += inlineToText(n.children);
-        break;
-      case "code":
-      case "formula":
-        out += n.value;
-        break;
-      case "pageLink":
-        out += n.title;
-        break;
-      default:
-        break;
-    }
-  }
-  return out;
-}
-
-function firstParagraph(blocks: CosenseBlock[]): string {
-  for (const b of blocks) {
-    if (b.type === "paragraph") {
-      const t = inlineToText(b.children).trim();
-      if (t.length > 0) return t;
-    }
-  }
-  return "";
 }
 
 export function newsSummary(entry: {
@@ -77,11 +42,18 @@ export function newsSummary(entry: {
   };
 }
 
+/** `YYYY/MM/DD`; the home page splits it on "/". */
 export function formatNewsDate(d: Date | null): string {
   if (!d) return "";
-  return d.toLocaleDateString("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  const { year, month, day } = dateParts(d);
+  return `${year}/${month}/${day}`;
+}
+
+/**
+ * Whether a post reports a talk or paper: it carries the talks tag, or — for
+ * posts not tagged yet — its title says so ("…にて発表しました「…」"). An event
+ * merely named "…発表会" is not a talk.
+ */
+export function isTalk(news: NewsSummary, tag: string): boolean {
+  return hasTag(news.tags, tag) || /発表しました/.test(news.title);
 }

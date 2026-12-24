@@ -10,6 +10,9 @@ ogurilab.org 固有の文脈だけを書く。開発フローと共通規約は�
   付けたページが公開される。**記事を書いてもコミットは生まれない**ため、「push が無い =
   更新が無い」は成り立たない。表示の不具合を追うときは、まず Cosense 側の編集で直る
   ものか theme/ の修正が要るものかを切り分ける
+- **変わる内容は Cosense に、枠組みだけをこのリポに置く**。`theme/` に特定のページ名・
+  文面・年度を前提にした処理を足さない。必要なら `.site` の設定か YAML の項目として読む
+  (`theme/lib/site-options.ts`、README の「`.site` で変えられる表示」)
 - **公開経路は `.github/workflows/deploy.yml` の cron 一本**。Cloudflare 側の Git 連携は
   意図的に無効 (`deployments_enabled: false`)。再有効化すると経路が二重になる
 - **`theme/` は cosense-theme-lab からの vendoring** で、編集して構わない。npm 由来なのは
@@ -24,6 +27,7 @@ ogurilab.org 固有の文脈だけを書く。開発フローと共通規約は�
 npm run build     # fetch + astro build。まずこれが通ることを確認する
 npm test          # theme/lib/ のユニットテスト (Cosense にはアクセスしない)
 npm run doctor    # 公開前ゲートと同じ検査 (公開 0 件・参照切れ・slug 衝突)
+npm run check     # 型検査 (astro check)
 npm run validate  # 中間データの検証
 ```
 
@@ -36,8 +40,8 @@ CI (`ci.yml`) が doctor で PR を落とさないのはこのため。**公開�
 ## 見た目を変えたときの証跡
 
 `theme/` (とくに `theme/components/`)・CSS・トップページの構成を触った PR は、
-**本文に before / after の画像を貼る**。動きが変わるもの (ShaderHero のアニメーション、
-カーソル反応、フォールバック挙動) は静止画では正誤を判定できないので **アニメーション
+**本文に before / after の画像を貼る**。動きが変わるもの (起動画面、トップのロゴと
+写真の帯、カーソル反応) は静止画では正誤を判定できないので **アニメーション
 WebP** を添える。
 
 画像は**リポジトリにコミットせず Gyazo へ上げて URL を貼る** (撮り方と貼り方は

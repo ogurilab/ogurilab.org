@@ -322,7 +322,7 @@
   function initLeaveFade(): void {
     if (document.documentElement.dataset.leaveFade) return;
     document.documentElement.dataset.leaveFade = "1";
-    if ("onpagereveal" in window) return; // view transitions handle it
+    if ("onpagereveal" in (window as object)) return; // view transitions handle it
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     document.addEventListener("click", (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

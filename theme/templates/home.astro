@@ -6,7 +6,8 @@ import { getImage } from "astro:assets";
 import Layout from "../components/Layout.astro";
 import LogoMark from "../components/LogoMark.astro";
 import { hasTag, loadStructure, path } from "@cosense-site-kit/theme-utils";
-import { firstParagraph, inlineText } from "../lib/content";
+import { aboutDigest, firstParagraph } from "../lib/content";
+import { aboutSource, siteLabels } from "../lib/site-options";
 import { newsSummary, formatNewsDate } from "../lib/news";
 import { allPhotosFrom, responsiveImage, type Photo } from "../lib/photos";
 import { gyazoId } from "../lib/gyazo";
@@ -19,6 +20,7 @@ const structure = await loadStructure();
 const cfg = structure as typeof structure & {
   gallery?: { limit?: number };
 };
+const labels = siteLabels(structure);
 const all = await getCollection("pages");
 
 type Entry = (typeof all)[number];
@@ -161,46 +163,14 @@ const loopOf = (row: Photo[]) => {
 // mark, drawn once as a line when the page opens.
 const LOGO_D = "M188.51,94.78v90.92h-56.44c-31.17,0-56.44,25.27-56.44,56.44v106.63c0,31.17,25.27,56.44,56.44,56.44h56.44c31.17,0,56.44-25.27,56.44-56.44v-25.09h-56.44v4c0,11.65-9.44,21.09-21.09,21.09h-14.26c-11.65,0-21.09-9.44-21.09-21.09v-64.45c0-11.65,9.44-21.09,21.09-21.09h14.26c11.65,0,21.09,9.44,21.09,21.09v4h56.44v-25.09h0V94.78h-56.44Z";
 // ----- About block (under the news) -------------------------------------
-// Drawn from the Cosense "About" page: under its "Mission" heading, the
-// sub-heading is the one-line statement and the paragraph after it the lead
-// (its first sentence); under "Vision", each sub-heading + paragraph is a
-// pillar. Links on to the full page.
-const aboutItem = (structure.nav.length > 0 ? structure.nav : options.nav).find(
-  (item) => /^about$/i.test(item.label.trim()) && "page" in item,
-);
-const aboutEntry = find(aboutItem && "page" in aboutItem ? aboutItem.page : "About");
-const about = (() => {
-  const blocks = aboutEntry?.data.blocks ?? [];
-  let topDepth = 0;
-  let section: "mission" | "vision" | null = null;
-  let statement = "";
-  let lead = "";
-  const pillars: { title: string; body: string }[] = [];
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    if (b.type === "heading") {
-      const text = inlineText(b.children).trim();
-      if (/mission|vision/i.test(text)) {
-        topDepth = b.depth;
-        section = /mission/i.test(text) ? "mission" : "vision";
-        continue;
-      }
-      if (b.depth <= topDepth) {
-        section = null; // the next top-level section
-        continue;
-      }
-      const next = blocks[i + 1];
-      const body = next && next.type === "paragraph" ? inlineText(next.children).trim() : "";
-      if (section === "mission" && !statement) {
-        statement = text;
-        lead = body.split(/(?<=。)/)[0] ?? "";
-      } else if (section === "vision") {
-        pillars.push({ title: text, body });
-      }
-    }
-  }
-  return { statement, lead, pillars, href: aboutEntry ? path(aboutEntry.data.slug) : undefined };
-})();
+// The mission and vision from the Cosense About page (see aboutDigest), with a
+// link on to the full page. `.site` `about:` names the page and its headings.
+const aboutFrom = aboutSource(structure);
+const aboutEntry = find(aboutFrom.page);
+const about = {
+  ...aboutDigest(aboutEntry?.data.blocks ?? [], aboutFrom),
+  href: aboutEntry ? path(aboutEntry.data.slug) : undefined,
+};
 // public/scripts/ を外部ファイルとして読む (dist/_headers の CSP が script-src 'self' でインラインを止めるため)。
 const scriptBase = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
@@ -240,7 +210,7 @@ const scriptBase = import.meta.env.BASE_URL.replace(/\/$/, "");
             <div class="sheet duo__news" data-reveal>
               <div class="sect">
                 <h2 class="sect__en">News</h2>
-                <p class="sect__ja">最近の活動</p>
+                <p class="sect__ja">{labels.home_news}</p>
               </div>
               <ul class="postlist">
                 {news.map((n) => {
@@ -289,7 +259,7 @@ const scriptBase = import.meta.env.BASE_URL.replace(/\/$/, "");
             <div class="sheet duo__about" data-reveal>
               <div class="sect">
                 <h2 class="sect__en">About</h2>
-                <p class="sect__ja">研究室について</p>
+                <p class="sect__ja">{labels.home_about}</p>
               </div>
               <div class="about">
                 {about.statement && (
@@ -333,7 +303,7 @@ const scriptBase = import.meta.env.BASE_URL.replace(/\/$/, "");
         <div class="flow__head" data-reveal>
           <div class="sect">
             <h2 class="sect__en" id="flow-title">Gallery</h2>
-            <p class="sect__ja">研究室の様子</p>
+            <p class="sect__ja">{labels.home_gallery}</p>
           </div>
         </div>
         <div class="flow__rows" data-reveal>

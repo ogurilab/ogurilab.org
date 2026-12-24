@@ -10,9 +10,13 @@
 // still removes the panel, and without JS it never shows at all.
 import options from "virtual:cosense-theme-lab/options";
 import site from "virtual:cosense-site-kit/site";
+import { loadStructure } from "@cosense-site-kit/theme-utils";
+import { siteLabels } from "../lib/site-options";
 
 const name = options.siteTitle ?? site?.title ?? "";
-const sub = "Digital Culture Lab.";
+// `.site` labels.intro, else the first sentence of the site description.
+const sub =
+  siteLabels(await loadStructure()).intro ?? site?.description?.split(/(?<=[.。])\s*/)[0] ?? "";
 // public/scripts/ を外部ファイルとして読む (dist/_headers の CSP が script-src 'self' でインラインを止めるため)。
 const scriptBase = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---

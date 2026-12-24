@@ -55,12 +55,6 @@ export interface ThemeLabOptions {
    * with the member template. Tag-driven, mirroring `newsTag`. Default: "member".
    */
   memberTag?: string;
-  /**
-   * How many posts the News index shows per page before paginating
-   * (/news, /news/2, …). Default: 12. The home page's "recent news" preview
-   * is controlled separately by `.site` `posts.limit`.
-   */
-  newsPageSize?: number;
   /** Affiliation line shown in the footer / header (e.g. "Aichi Institute of Technology"). */
   affiliation?: string;
   /** Copyright owner shown in the footer. Defaults to siteTitle. */
@@ -110,7 +104,6 @@ export interface ThemeLabRuntimeOptions {
   homePage?: string;
   newsTag: string;
   memberTag: string;
-  newsPageSize: number;
   affiliation?: string;
   copyrightHolder?: string;
   copyrightUrl?: string;
@@ -140,7 +133,6 @@ export function resolveThemeOptions(opts: ThemeLabOptions = {}): ThemeLabRuntime
     homePage: opts.homePage ?? base.homePage,
     newsTag: opts.newsTag ?? base.newsTag ?? "news",
     memberTag: opts.memberTag ?? base.memberTag ?? "member",
-    newsPageSize: opts.newsPageSize ?? base.newsPageSize ?? 12,
     affiliation: opts.affiliation ?? base.affiliation,
     copyrightHolder: opts.copyrightHolder ?? base.copyrightHolder,
     copyrightUrl: opts.copyrightUrl ?? base.copyrightUrl,
@@ -187,7 +179,7 @@ export default function themeLab(opts: ThemeLabOptions = {}): AstroIntegration {
         injectRoute({ pattern: "/", entrypoint: here("templates/home.astro") });
         // Auto gallery: every image used across the site, one adaptive grid.
         injectRoute({ pattern: "/gallery", entrypoint: here("templates/gallery.astro") });
-        // Paginated News index: page 1 is /news, later pages are /news/2, …
+        // News index: every post on one page.
         injectRoute({
           pattern: "/news/[...page]",
           entrypoint: here("templates/news-index.astro"),

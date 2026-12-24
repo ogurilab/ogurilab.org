@@ -1,34 +1,27 @@
 ---
 import { getCollection } from "astro:content";
 import Layout from "../components/Layout.astro";
-import { isPublicTag, path } from "@cosense-site-kit/theme-utils";
+import { groupByTag, path } from "@cosense-site-kit/theme-utils";
 
+// One page per tag whatever its spelling (#VR / #vr → /tags/vr), matching the
+// links PageContent renders.
 export async function getStaticPaths() {
   const pages = await getCollection("pages");
-  const tagMap = new Map<string, typeof pages>();
-  for (const entry of pages) {
-    for (const t of entry.data.tags) {
-      if (!isPublicTag(t)) continue;
-      const list = tagMap.get(t) ?? [];
-      list.push(entry);
-      tagMap.set(t, list);
-    }
-  }
-  return Array.from(tagMap.entries()).map(([t, entries]) => ({
-    params: { tag: t },
-    props: { entries },
+  return groupByTag(pages, (e) => e.data.tags).map(({ slug, label, items }) => ({
+    params: { tag: slug },
+    props: { label, entries: items },
   }));
 }
 
-const { tag } = Astro.params;
-const { entries } = Astro.props as {
+const { label, entries } = Astro.props as {
+  label: string;
   entries: Awaited<ReturnType<typeof getCollection<"pages">>>;
 };
 const total = entries.length;
 ---
-<Layout title={`#${tag}`} hideToc>
+<Layout title={`#${label}`} hideToc>
   <header class="page-header">
-    <h1>#{tag}</h1>
+    <h1>#{label}</h1>
     <p class="summary">{total} page{total === 1 ? "" : "s"}</p>
   </header>
   <ul class="tag-page-list">

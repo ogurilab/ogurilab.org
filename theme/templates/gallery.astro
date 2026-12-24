@@ -5,7 +5,9 @@ import Layout from "../components/Layout.astro";
 import YearJump from "../components/YearJump.astro";
 import { hasTag, loadStructure, path } from "@cosense-site-kit/theme-utils";
 import { allPhotosFrom, responsiveImage, type Photo } from "../lib/photos";
+import { dateParts } from "../lib/dates";
 import { newsSummary } from "../lib/news";
+import { siteLabels } from "../lib/site-options";
 import { aspectRatios, gyazoId } from "../lib/gyazo";
 
 // The gallery: one white sheet (same width as the other wide pages) holding
@@ -15,6 +17,7 @@ import { aspectRatios, gyazoId } from "../lib/gyazo";
 // top jumps between years.
 
 const structure = await loadStructure();
+const labels = siteLabels(structure);
 const newsTag = structure.posts?.tag ?? options.newsTag;
 const all = await getCollection("pages");
 
@@ -47,10 +50,9 @@ const posts = all
   .sort((a, b) => (b.n.date?.getTime() ?? 0) - (a.n.date?.getTime() ?? 0));
 const byYear = new Map<string, Shot[]>();
 for (const { e, n } of posts) {
-  const year = n.date ? String(n.date.getFullYear()) : "—";
-  const day = n.date
-    ? `${String(n.date.getMonth() + 1).padStart(2, "0")}.${String(n.date.getDate()).padStart(2, "0")}`
-    : undefined;
+  const date = n.date ? dateParts(n.date) : undefined;
+  const year = date?.year ?? "—";
+  const day = date ? `${date.month}.${date.day}` : undefined;
   const shots = allPhotosFrom(e.data.blocks)
     .filter(fresh)
     .map((p) => ({ ...p, alt: p.alt || n.title, href: p.href ?? path(e.data.slug), title: n.title, day }));
@@ -87,14 +89,14 @@ let eager = 8;
 // public/scripts/ を外部ファイルとして読む (dist/_headers の CSP が script-src 'self' でインラインを止めるため)。
 const scriptBase = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
-<Layout title="Gallery" description="研究室の活動・発表で使われた画像のアーカイブ" bare hideToc>
+<Layout title="Gallery" description={labels.gallery_description} bare hideToc>
   <script is:inline src={`${scriptBase}/scripts/js-reveal.js`}></script>
 
   <div class="gallery-page">
     <header class="gallery-page__head">
       <div class="sect">
         <h1 class="sect__en">Gallery</h1>
-        <p class="sect__ja">研究室の記録 <span class="gallery-page__count"><span data-count-total>{total}</span> 枚</span></p>
+        <p class="sect__ja">{labels.gallery_caption} <span class="gallery-page__count"><span data-count-total>{total}</span> 枚</span></p>
       </div>
       {groups.length > 1 && (
         <YearJump
