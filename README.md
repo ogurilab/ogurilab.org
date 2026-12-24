@@ -89,3 +89,13 @@ join:
 ```
 
 > 写真ページ（`Gallery`）や「主な研究・作品」ショーケースは、以前の版でトップに載せていましたが、1 画面ハブ化に伴いトップからは外しました（各ページ側で活用できます）。
+
+## ライセンス
+
+コードは [MIT License](./LICENSE) です。`theme/` の vendoring 元の [cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab) 由来のコードも、このリポジトリでは MIT で公開します。
+
+次のものは MIT の対象外です。
+
+- **研究室のロゴとファビコン**: すべての権利を留保します。`public/logo.svg`・`public/favicon.png` のほか、コードに埋め込まれた「d」マークの図形（`LogoMark.astro`・`Intro.astro`・`home.astro`）も含みます
+- **サイトの本文と写真**: Cosense にあり、このリポジトリには含まれません
+- **外部サービスのロゴ**（X・GitHub など）: それぞれの権利者に帰属します
