@@ -4,7 +4,7 @@ import type { CollectionEntry } from "astro:content";
 import Layout from "../components/Layout.astro";
 import PageContent from "@cosense-site-kit/theme-utils/components/PageContent.astro";
 import { path } from "@cosense-site-kit/theme-utils";
-import { asGroups, extractMembers } from "../lib/members";
+import { asGroups, extractMembers, graduationYear, isAlumniGroup } from "../lib/members";
 import LogoMark from "../components/LogoMark.astro";
 import YearJump from "../components/YearJump.astro";
 
@@ -35,19 +35,19 @@ for (const e of all) {
 
 // ---- Cohort filter ----
 // Current members keep their groups (教員 / 大学院生 / 学部4年…). The alumni
-// group ("卒業生", or any group whose members all read "NNNN年度卒") is split
+// group (see lib/members.ts) is split
 // into one sub-list per graduation year, newest first. The pulldown then
 // shows: すべて / 在籍メンバー / 2025年度卒 / 2024年度卒 …
-const yearOf = (role?: string) => role?.match(/(\d{4})\s*年度\s*卒/)?.[1];
-const isAlumni = (g: { name: string; members: { role?: string }[] }) =>
-  /卒業|alumni/i.test(g.name) || (g.members.length > 0 && g.members.every((m) => yearOf(m.role)));
-const current = groups.filter((g) => !isAlumni(g));
-const alumniGroups = groups.filter(isAlumni);
+// A role that only repeats the year ("2025年度卒(学士)") is shown as its degree.
+const roleOf = (m: { role?: string }) =>
+  m.role && /\d{4}\s*年度\s*卒/.test(m.role) ? m.role.match(/\((.+)\)/)?.[1] : m.role;
+const current = groups.filter((g) => !isAlumniGroup(g));
+const alumniGroups = groups.filter(isAlumniGroup);
 const alumniName = alumniGroups[0]?.name ?? "卒業生";
 const alumniByYear = new Map<string, typeof groups[number]["members"]>();
 for (const g of alumniGroups)
   for (const m of g.members) {
-    const y = yearOf(m.role) ?? "その他";
+    const y = graduationYear(m) ?? "その他";
     if (!alumniByYear.has(y)) alumniByYear.set(y, []);
     alumniByYear.get(y)!.push(m);
   }
@@ -177,10 +177,7 @@ const hrefOf = (m: M) => {
                         <p class="member-name">
                           {hrefOf(m) ? <a href={hrefOf(m)}>{m.name}</a> : m.name}
                         </p>
-                        {m.role && !yearOf(m.role) && <p class="member-role">{m.role}</p>}
-                        {m.role && yearOf(m.role) && /\((.+)\)/.test(m.role) && (
-                          <p class="member-role">{m.role.match(/\((.+)\)/)![1]}</p>
-                        )}
+                        {roleOf(m) && <p class="member-role">{roleOf(m)}</p>}
                       </div>
                     </li>
                   ))}

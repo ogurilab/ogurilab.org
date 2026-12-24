@@ -25,7 +25,8 @@ export function resolveActiveSkin(
   options: ThemeLabRuntimeOptions,
 ): ActiveSkin {
   if (siteSkinName) {
-    const named = PRESETS[siteSkinName];
+    // hasOwn: "constructor" and the like must count as unknown names.
+    const named = Object.hasOwn(PRESETS, siteSkinName) ? PRESETS[siteSkinName] : undefined;
     if (named) {
       return {
         tokens: named.tokens ?? {},

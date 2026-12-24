@@ -4,6 +4,7 @@ import site from "virtual:cosense-site-kit/site";
 import { loadStructure, loadTitleToSlug, navHref } from "@cosense-site-kit/theme-utils";
 import Search from "./Search.astro";
 import { navGloss } from "../lib/nav-gloss";
+import { siteLabels } from "../lib/site-options";
 
 interface Props {
   currentPath?: string;
@@ -20,7 +21,8 @@ const navItems = structure.nav.length > 0 ? structure.nav : options.nav;
 const titleToSlug = await loadTitleToSlug();
 
 // A small second-language gloss under each nav item (see lib/nav-gloss).
-const subLabel = (label: string, href: string) => navGloss(label, href, import.meta.env.BASE_URL);
+const glosses = siteLabels(structure).nav;
+const subLabel = (label: string, href: string) => navGloss(label, href, import.meta.env.BASE_URL, glosses);
 
 // On the home page the bar floats over the full-screen hero (fixed instead of
 // sticky), and on the first visit of a session it starts "parked" off-screen
@@ -105,6 +107,8 @@ const isActive = (href: string): boolean => {
 </header>
 
 <script>
+  import { trapFocus } from "../scripts/focus-trap";
+
   // Header behaviour, progressively enhanced. `has-js` gates the collapsed
   // layouts so without JS the nav stays visible (wrapped) and the search icon
   // is hidden (search needs JS + a built index anyway). The search UI itself is
@@ -136,13 +140,22 @@ const isActive = (href: string): boolean => {
     };
     const focusInput = () =>
       requestAnimationFrame(() => overlay?.querySelector("input")?.focus());
+    let releaseTrap: (() => void) | null = null;
     const setSearch = (open: boolean) => {
       if (!overlay) return;
+      const wasOpen = overlay.classList.contains("is-open");
       overlay.classList.toggle("is-open", open);
       searchTrigger?.setAttribute("aria-expanded", String(open));
       if (open) {
         loadSearch();
         focusInput();
+        const box = overlay.querySelector<HTMLElement>(".search-box");
+        if (box && !wasOpen) releaseTrap = trapFocus(box);
+      } else {
+        releaseTrap?.();
+        releaseTrap = null;
+        // Only when an open panel was closed: a stray Escape must not move focus.
+        if (wasOpen) searchTrigger?.focus();
       }
     };
 
@@ -192,6 +205,8 @@ const isActive = (href: string): boolean => {
       if ((e.target as HTMLElement).closest("a")) setNav(false);
     });
     document.addEventListener("keydown", (e) => {
+      // Escape that cancels a Japanese conversion must not close the panel.
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape") {
         setNav(false);
         setSearch(false);

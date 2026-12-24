@@ -1,10 +1,11 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { formatDate, hidesDates } from "@cosense-site-kit/theme-utils";
+import { hidesDates } from "@cosense-site-kit/theme-utils";
 import PageContent from "@cosense-site-kit/theme-utils/components/PageContent.astro";
 import Backlinks from "@cosense-site-kit/theme-utils/components/Backlinks.astro";
 import Related from "@cosense-site-kit/theme-utils/components/Related.astro";
 import Layout from "../components/Layout.astro";
+import { formatDay } from "../lib/dates";
 
 interface Props {
   entry: CollectionEntry<"pages">;
@@ -13,8 +14,8 @@ interface Props {
 const { entry } = Astro.props;
 const page = entry.data;
 
-const publishedDay = formatDate(page.publishedAt);
-const updatedDay = formatDate(page.modifiedAt);
+const publishedDay = formatDay(page.publishedAt);
+const updatedDay = formatDay(page.modifiedAt);
 // Only show the updated date when it actually differs from the publish date,
 // so a page edited the same day it was published shows a single date.
 const showUpdated = updatedDay && updatedDay !== publishedDay;

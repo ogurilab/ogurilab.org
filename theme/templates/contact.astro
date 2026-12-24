@@ -11,19 +11,24 @@
 import type { CollectionEntry } from "astro:content";
 import type { CosenseBlock, InlineNode } from "@cosense-site-kit/core";
 import Layout from "../components/Layout.astro";
+import { loadStructure } from "@cosense-site-kit/theme-utils";
 import { inlineText } from "../lib/content";
+import { siteLabels } from "../lib/site-options";
 
 interface Props {
   entry: CollectionEntry<"pages">;
 }
 const { entry } = Astro.props;
 const page = entry.data;
+const labels = siteLabels(await loadStructure());
 
 type Kind = "mail" | "x" | "university" | "gift" | "link";
 interface Way {
   kind: Kind;
   label: string;
   value: string;
+  /** The link text as written in Cosense. */
+  text: string;
   href: string;
 }
 interface Section {
@@ -61,13 +66,14 @@ function waysIn(nodes: InlineNode[]): Way[] {
         // Long university labels ("愛知工業大学 共同研究・…の案内"): name on top, rest below.
         const sp = text.search(/[\s　]/);
         if (kind === "university" && text.length > 14 && sp > 0) {
-          ways.push({ kind, label: text.slice(0, sp), value: text.slice(sp).trim(), href: n.href });
+          ways.push({ kind, label: text.slice(0, sp), value: text.slice(sp).trim(), text, href: n.href });
           continue;
         }
         ways.push({
           kind,
           label: kind === "x" ? "X (Twitter)" : text,
           value: kind === "x" ? (text.startsWith("@") ? text : `@${hostOf(n.href)}`) : hostOf(n.href),
+          text: kind === "x" ? "X (Twitter)" : text,
           href: n.href,
         });
       } else if ("children" in n && Array.isArray(n.children)) {
@@ -78,7 +84,7 @@ function waysIn(nodes: InlineNode[]): Way[] {
   walk(nodes);
   if (ways.length === 0) {
     const mail = inlineText(nodes).match(EMAIL)?.[0];
-    if (mail) ways.push({ kind: "mail", label: "メール", value: mail, href: `mailto:${mail}` });
+    if (mail) ways.push({ kind: "mail", label: "メール", value: mail, text: "メール", href: `mailto:${mail}` });
   }
   return ways;
 }
@@ -128,7 +134,7 @@ primary?.ways.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   <article class="contact" data-pagefind-body>
     <header class="contact__head">
       <p class="contact__eyebrow">Contact</p>
-      <h1 class="contact__title">お問い合わせ</h1>
+      <h1 class="contact__title">{labels.contact_title}</h1>
     </header>
 
     {primary && (
@@ -229,7 +235,7 @@ primary?.ways.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
                     {w.kind === "mail" && (
                       <svg class="contact-support__link-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
                     )}
-                    <span>{w.label}</span>
+                    <span>{w.text}</span>
                     <span aria-hidden="true">↗</span>
                   </a>
                 ))}

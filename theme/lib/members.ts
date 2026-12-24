@@ -16,11 +16,18 @@ const memberSchema = z.object({
   bio: z.string().optional(),
   email: z.string().optional(),
   links: z.array(memberLinkSchema).optional(),
+  /** 年度 of graduation. */
+  graduated: z
+    .union([z.string(), z.number()])
+    .transform((v) => String(v).match(/\d{4}/)?.[0])
+    .optional(),
 });
 
 const memberGroupSchema = z.object({
   name: z.string().min(1),
   members: z.array(memberSchema),
+  /** Lists its members by graduation year, after the current ones. */
+  alumni: z.boolean().optional(),
 });
 
 export const membersSchema = z
@@ -101,9 +108,18 @@ export function asGroups(data: MembersData): MemberGroup[] {
   return [];
 }
 
-// Build a two-letter initial for the photo placeholder (no photo case).
-// Strips ASCII spaces; takes the first two visible chars.
-export function initialsOf(name: string): string {
-  const clean = name.replace(/\s+/g, "");
-  return clean.slice(0, 2);
+// ---- Graduates ----
+
+/** Year a member graduated: `graduated:`, else a role like "2025年度卒(学士)". */
+export function graduationYear(m: Member): string | undefined {
+  return m.graduated ?? m.role?.match(/(\d{4})\s*年度\s*卒/)?.[1];
+}
+
+/**
+ * Whether a group holds graduates: `alumni:` when written, else inferred from
+ * its name or from every member having a graduation year.
+ */
+export function isAlumniGroup(g: MemberGroup): boolean {
+  if (g.alumni !== undefined) return g.alumni;
+  return /卒業|alumni/i.test(g.name) || (g.members.length > 0 && g.members.every((m) => graduationYear(m)));
 }

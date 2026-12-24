@@ -56,9 +56,17 @@ export function pagefindIntegration(): AstroIntegration {
           if (reqPath.startsWith(`${base}pagefind/`)) rel = reqPath.slice(base.length);
           else if (reqPath.startsWith("/pagefind/")) rel = reqPath.slice(1);
           if (rel === null) return next();
-          const file = path.join(outDir, decodeURIComponent(rel));
-          // Contain path traversal to the output directory.
-          if (!file.startsWith(outDir) || !existsSync(file) || !statSync(file).isFile()) {
+          let decoded: string;
+          try {
+            decoded = decodeURIComponent(rel);
+          } catch {
+            return next(); // malformed percent-encoding: not a path we serve
+          }
+          // Contain path traversal to the output directory. The separator keeps
+          // a sibling such as "<outDir>2" out.
+          const root = outDir.replace(/[/\\]+$/, "");
+          const file = path.resolve(root, decoded);
+          if (!file.startsWith(root + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
             return next();
           }
           res.setHeader("content-type", MIME[path.extname(file)] ?? "application/octet-stream");

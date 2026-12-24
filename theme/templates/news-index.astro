@@ -6,7 +6,9 @@ import Layout from "../components/Layout.astro";
 import LogoMark from "../components/LogoMark.astro";
 import YearJump from "../components/YearJump.astro";
 import { hasTag, loadStructure, path } from "@cosense-site-kit/theme-utils";
+import { dateParts, fiscalYear } from "../lib/dates";
 import { newsSummary } from "../lib/news";
+import { siteLabels } from "../lib/site-options";
 import { responsiveImage } from "../lib/photos";
 
 // News archive as one timeline: every #news page on a single page (no
@@ -32,10 +34,9 @@ const { items, tag } = Astro.props as { items: NewsItem[]; tag: string };
 
 // Grouped by 年度 (the Japanese academic / fiscal year, April–March): a post
 // dated 2026-03-23 belongs to 2025年度.
-const fyOf = (d: Date) => (d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1);
 const byYear = new Map<string, NewsItem[]>();
 for (const n of items) {
-  const y = n.date ? String(fyOf(n.date)) : "—";
+  const y = n.date ? String(fiscalYear(n.date)) : "—";
   if (!byYear.has(y)) byYear.set(y, []);
   byYear.get(y)!.push(n);
 }
@@ -45,14 +46,18 @@ const years = [...byYear.entries()].map(([y, list]) => ({
   chip: y === "—" ? "日付なし" : `${y}年度`,
   list,
 }));
-const pad = (n: number) => String(n).padStart(2, "0");
+const mdOf = (d: Date) => {
+  const { month, day } = dateParts(d);
+  return `${month}.${day}`;
+};
+const labels = siteLabels(await loadStructure());
 ---
-<Layout title="News" description="ニュース・お知らせ" wide hideToc>
+<Layout title="News" description={labels.news_description} wide hideToc>
   <div class="news-page">
     <header class="news-page__head">
       <div class="sect">
         <h1 class="sect__en">News</h1>
-        <p class="sect__ja">研究室の活動 <span class="news-page__count">{items.length} 件</span></p>
+        <p class="sect__ja">{labels.news_caption} <span class="news-page__count">{items.length} 件</span></p>
       </div>
       {years.length > 1 && (
         <YearJump
@@ -84,7 +89,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
                 <li class="postlist__item">
                   {n.date ? (
                     <time class="postlist__date" datetime={n.date.toISOString()}>
-                      <span class="postlist__md">{pad(n.date.getMonth() + 1)}.{pad(n.date.getDate())}</span>
+                      <span class="postlist__md">{mdOf(n.date)}</span>
                     </time>
                   ) : (
                     <span class="postlist__date postlist__date--none" aria-hidden="true"></span>

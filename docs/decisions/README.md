@@ -17,3 +17,4 @@
 | [0005](./0005-cron-every-3-hours.md) | cron の間隔を 3 時間に広げる | 置換 (→ 0006) |
 | [0006](./0006-cron-every-10-minutes.md) | cron の間隔を 10 分に詰める | 有効 |
 | [0007](./0007-unit-tests-for-theme-logic.md) | theme/lib/ のロジックだけを vitest でテストする | 有効 |
+| [0008](./0008-type-check-in-ci.md) | astro check を CI で回す | 有効 |

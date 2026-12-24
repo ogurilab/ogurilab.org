@@ -1,6 +1,6 @@
 import { getCollection } from "astro:content";
 import type { CosenseSitePage } from "@cosense-site-kit/core";
-import { buildSitemap, isPublicTag, path, type SitemapUrl } from "@cosense-site-kit/theme-utils";
+import { buildSitemap, groupByTag, path, type SitemapUrl } from "@cosense-site-kit/theme-utils";
 import type { APIContext } from "astro";
 
 // /sitemap.xml — every published page plus the home, /posts and tag indexes.
@@ -21,12 +21,10 @@ export async function GET(context: APIContext): Promise<Response> {
     });
   }
 
-  // Tag index pages (skip namespaced metadata tags like template/foo).
-  const tags = new Set<string>();
-  for (const entry of pages) {
-    for (const tag of entry.data.tags) if (isPublicTag(tag)) tags.add(tag);
+  // Tag index pages, grouped the same way as /tags/[tag].
+  for (const { slug } of groupByTag(pages, (e) => e.data.tags)) {
+    urls.push({ loc: abs(path(`tags/${slug}`)) });
   }
-  for (const tag of tags) urls.push({ loc: abs(path(`tags/${tag}`)) });
 
   return new Response(buildSitemap(urls), {
     headers: { "Content-Type": "application/xml; charset=utf-8" },

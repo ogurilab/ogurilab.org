@@ -4,6 +4,7 @@ import { parseCollection, renderInlineLinks } from "@cosense-site-kit/theme-util
 import PageContent from "@cosense-site-kit/theme-utils/components/PageContent.astro";
 import Layout from "../components/Layout.astro";
 import YearJump from "../components/YearJump.astro";
+import { awardOf, eventOf, extrasOf, parseExtras } from "../lib/publications";
 
 // Publications follows the default theme's generic "collection" display: the
 // first YAML code block on the page becomes a set of data-driven list sections
@@ -33,32 +34,20 @@ const allSections = data?.sections ?? [];
 const isAwards = (t: string) => /award|受賞/i.test(t);
 const awardSection = allSections.find((s) => isAwards(s.title));
 const sections = allSections.filter((s) => s !== awardSection);
-// Each award: "<award name>" + "<people>: <paper title>". The paper is linked
-// when the same title appears in the publication list with a URL.
+// The awarded paper is linked when the same title appears in the publication list with a URL.
 const urlByTitle = new Map<string, string>();
 for (const sec of sections)
   for (const it of sec.items) if (it.kind === "citation" && it.url) urlByTitle.set(it.title.trim(), it.url);
+const extras = parseExtras(dataBlock?.type === "code" ? dataBlock.value : "");
 const awards = (awardSection?.items ?? []).map((it) => {
-  const text = it.kind === "citation" ? `${it.authors ?? ""}: ${it.title}` : it.description ?? "";
-  const name = it.kind === "citation" ? it.source ?? it.title : it.title;
-  const at = text.search(/[:：]/);
-  const people = at > 0 ? text.slice(0, at).trim() : "";
-  const paper = (at > 0 ? text.slice(at + 1) : text).trim();
-  const year = (`${it.label ?? ""} ${name}`.match(/20\d\d/) ?? [""])[0];
-  return { name, people, paper, year, url: urlByTitle.get(paper) };
+  const award = awardOf(it, extrasOf(extras, awardSection!.key, it.title).prize);
+  return { ...award, url: urlByTitle.get(award.paper) };
 });
-// In the paper list the event is already the heading, so keep only the
-// prize itself: "ECシンポジウム2026 企業賞ミックウェア賞" → "企業賞ミックウェア賞",
-// "観光情報学会第21回全国大会大会奨励賞" → "大会奨励賞".
-const prizeOnly = (name: string) => {
-  const t = name.trim();
-  if (/\s/.test(t)) return t.split(/\s+/).pop() ?? t;
-  return t.match(/(大会[^大]*賞|[^会]+賞)$/)?.[1] ?? t;
-};
-const awardByPaper = new Map(awards.filter((a) => a.paper).map((a) => [a.paper, prizeOnly(a.name)]));
+// In the paper list the event is already the heading, so show the prize alone.
+const prizeByPaper = new Map(awards.filter((a) => a.paper).map((a) => [a.paper, a.prize]));
 const AWARD_TAG = "受賞";
-const awardOf = (it: Item) => (it.kind === "citation" ? awardByPaper.get(it.title.trim()) : undefined);
-const tagsOf = (it: Item) => (awardOf(it) ? [...it.tags, AWARD_TAG] : it.tags);
+const prizeOf = (it: Item) => (it.kind === "citation" ? prizeByPaper.get(it.title.trim()) : undefined);
+const tagsOf = (it: Item) => (prizeOf(it) ? [...it.tags, AWARD_TAG] : it.tags);
 // A section whose heading just repeats the page title (the `publications:`
 // block on the "Publications" page) would say "Publications" twice — drop that
 // <h2> and show only the item count beside the filters.
@@ -87,37 +76,11 @@ const TAG_JA: Record<string, string> = {
   Awarded: "受賞",
   International: "国際会議",
 };
-// Split a citation's source into the event it was presented at and the rest
-// (proceedings name, volume, pages): "第21回観光情報学会全国大会, 講演予稿集,
-// pp.65-66" → event "第21回観光情報学会全国大会", detail "講演予稿集, pp.65-66".
-// A trailing "論文集" / "予稿集" on the event is moved to the detail, and a
-// meeting code in the volume ("Vol.2026-DCC-43") is kept with the event so
-// different meetings of one society stay apart.
-const splitSource = (source?: string): { event: string; detail: string } => {
-  if (!source) return { event: "", detail: "" };
-  const parts = source.split(/\s*[,，]\s*/);
-  let event = parts.shift() ?? "";
-  const detail: string[] = [];
-  const m = event.match(/^(.*?)(講演)?(論文集|予稿集|講演集)$/);
-  if (m && m[1]) {
-    event = m[1];
-    detail.push(`${m[2] ?? ""}${m[3]}`);
-  }
-  const code = parts.join(" ").match(/Vol\.\s*\d{4}-([A-Z]{2,})-(\d+)/);
-  if (code && /研究報告$/.test(event)) {
-    // "情報処理学会研究報告, Vol.2026-DCC-43" → "第43回情報処理学会DCC研究会"
-    detail.unshift("研究報告");
-    event = `第${code[2]}回${event.replace(/研究報告$/, "")}${code[1]}研究会`;
-  } else if (code) {
-    event = `${event}（${code[1]}-${code[2]}）`;
-  }
-  return { event: event.trim(), detail: [...detail, ...parts].join(", ") };
-};
 type Item = (typeof sections)[number]["items"][number];
-const eventsOf = (list: Item[]) => {
+const eventsOf = (section: (typeof sections)[number], list: Item[]) => {
   const out: { event: string; items: Item[] }[] = [];
   for (const it of list) {
-    const ev = it.kind === "citation" ? splitSource(it.source).event : "";
+    const ev = eventOf(extras, section, it);
     const last = out[out.length - 1];
     if (last && last.event === ev) last.items.push(it);
     else out.push({ event: ev, items: [it] });
@@ -141,7 +104,7 @@ const countFor = (section: (typeof sections)[number], filter: string): number =>
     : section.items.filter((i) => tagsOf(i).includes(filter)).length;
 const filtersFor = (section: (typeof sections)[number]): string[] => {
   const base = section.filters.length > 0 ? section.filters : ["All"];
-  const hasAward = section.items.some((i) => awardOf(i));
+  const hasAward = section.items.some((i) => prizeOf(i));
   const out = hasAward && !base.includes(AWARD_TAG) ? [...base, AWARD_TAG] : base;
   return out.length > 1 ? out : [];
 };
@@ -284,7 +247,7 @@ const filtersFor = (section: (typeof sections)[number]): string[] => {
                   </ol>
                 ) : (
                   <div class="evs">
-                    {eventsOf(list).map((g) => (
+                    {eventsOf(section, list).map((g) => (
                       <div class="ev">
                         {g.event && (
                           <p class="ev__name">
@@ -305,10 +268,10 @@ const filtersFor = (section: (typeof sections)[number]): string[] => {
                                   <span class="c-title">{item.title}</span>
                                 )}
                                 {item.authors && <p class="c-authors">{item.authors}</p>}
-                                {awardOf(item) && (
+                                {prizeOf(item) && (
                                   <p class="c-award">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6" /><path d="M12 13v4M9 20h6M10 17h4" /></svg>
-                                    {awardOf(item)} 受賞
+                                    {prizeOf(item)} 受賞
                                   </p>
                                 )}
                                 {(item.source || item.tags.length > 0) && (

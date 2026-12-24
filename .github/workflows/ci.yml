@@ -57,6 +57,10 @@ jobs:
       - name: Build
         run: npx astro build
 
+      # .astro/ の型を使うので、ビルドの後に置く (ADR 0008)。
+      - name: Type check
+        run: npm run check
+
       # doctor が fail を返す条件 (公開 0 件・nav / home の参照切れ・slug 衝突・draft 漏れ) は
       # ほとんどが Cosense 側の編集起因で、PR のコード変更とは独立に赤くなる。「無関係な
       # PR が赤い」が常態になるとチェックを置く意味そのものが失われるので、ログに残す

@@ -57,61 +57,54 @@ export interface Pillar {
   body: string;
 }
 
-/**
- * Research pillars for the home page. Cosense turns `[*** heading]` decorations
- * into heading blocks, so the "Vision" section of the About page — a run of
- * sub-headings each followed by a paragraph — already encodes the pillars. We
- * anchor on the heading whose text mentions "vision" and pair every following
- * heading with the paragraph beneath it, until a new top-level section.
- *
- * A `research:` list in the .site YAML (array of `{title, body}`) overrides this
- * entirely, for labs that would rather curate it by hand.
- */
-export function researchPillars(
-  aboutBlocks: CosenseBlock[] | undefined,
-  override?: unknown,
-): Pillar[] {
-  if (Array.isArray(override)) {
-    return override
-      .map((r) => ({
-        title: String((r as Pillar)?.title ?? "").trim(),
-        body: String((r as Pillar)?.body ?? "").trim(),
-      }))
-      .filter((p) => p.title);
-  }
-  if (!aboutBlocks) return [];
-
-  const SECTION = /vision|mission|contact|access|member/i;
-  const pillars: Pillar[] = [];
-  let collecting = false;
-  for (let i = 0; i < aboutBlocks.length; i++) {
-    const b = aboutBlocks[i];
-    if (b.type !== "heading") continue;
-    const text = inlineText(b.children).trim();
-    if (/vision/i.test(text)) {
-      collecting = true;
-      continue;
-    }
-    if (SECTION.test(text)) {
-      // A different top-level section (Mission, etc.) — stop collecting.
-      collecting = false;
-      continue;
-    }
-    if (!collecting || !text) continue;
-    const next = aboutBlocks[i + 1];
-    const body = next && next.type === "paragraph" ? inlineText(next.children).trim() : "";
-    pillars.push({ title: text, body });
-  }
-  return pillars;
+export interface AboutDigest {
+  /** One-line mission: the sub-heading under the mission heading. */
+  statement: string;
+  /** First sentence of the paragraph after it. */
+  lead: string;
+  /** Each sub-heading under the vision heading, with its paragraph. */
+  pillars: Pillar[];
 }
 
 /**
- * A readable title for a work surfaced from a news page. News titles read like
- * "…にて発表しました「Real Title」（2026-05-28）"; prefer the quoted part, else
- * drop a trailing date. Curated pages keep their own title.
+ * The home page's About block, drawn from the About page. `marks` is the text
+ * that identifies the two top-level headings (matched case-insensitively
+ * anywhere in the heading, so "OurMission" matches "mission").
  */
-export function cleanTitle(title: string): string {
-  const quoted = title.match(/「([^」]+)」/);
-  if (quoted) return quoted[1].trim();
-  return title.replace(/（\d{4}-\d{2}-\d{2}）\s*$/, "").trim();
+export function aboutDigest(
+  blocks: CosenseBlock[],
+  marks: { mission: string; vision: string },
+): AboutDigest {
+  const has = (text: string, mark: string) => text.toLowerCase().includes(mark.toLowerCase());
+  let topDepth = 0;
+  let section: "mission" | "vision" | null = null;
+  let statement = "";
+  let lead = "";
+  const pillars: Pillar[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.type !== "heading") continue;
+    const text = inlineText(b.children).trim();
+    const opens = has(text, marks.mission) ? "mission" : has(text, marks.vision) ? "vision" : null;
+    // Inside a section, a deeper heading that happens to contain the word is
+    // still that section's content.
+    if (opens && (section === null || b.depth <= topDepth)) {
+      topDepth = b.depth;
+      section = opens;
+      continue;
+    }
+    if (b.depth <= topDepth) {
+      section = null; // the next top-level section
+      continue;
+    }
+    const next = blocks[i + 1];
+    const body = next?.type === "paragraph" ? inlineText(next.children).trim() : "";
+    if (section === "mission" && !statement) {
+      statement = text;
+      lead = body.split(/(?<=。)/)[0] ?? "";
+    } else if (section === "vision") {
+      pillars.push({ title: text, body });
+    }
+  }
+  return { statement, lead, pillars };
 }

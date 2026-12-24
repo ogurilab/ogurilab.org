@@ -60,23 +60,10 @@ export interface Photo extends ResponsiveImage {
   href?: string;
 }
 
-/** Pull every image block out of a page body, in author order. */
-export function photosFrom(blocks: CosenseBlock[], alt = ""): Photo[] {
-  const out: Photo[] = [];
-  for (const b of blocks) {
-    if (b.type !== "image") continue;
-    out.push({ ...responsiveImage(b.url), alt: b.alt ?? alt, href: b.href });
-  }
-  return out;
-}
-
 /**
- * Like `photosFrom`, but also picks up images that sit inline in the text — e.g.
- * two images on one line, which Cosense parses as inline nodes rather than
- * standalone image blocks. Cosense page-icons (`type: "icon"`) are not images,
- * so they're excluded. Use this where every image matters (the home page's
- * gallery source); use `photosFrom` where only deliberate block images should
- * count.
+ * Every image in a page body: standalone image blocks, and images that sit
+ * inline in the text — e.g. two on one line, which Cosense parses as inline
+ * nodes. Cosense page-icons (`type: "icon"`) are not images, so they're excluded.
  */
 export function allPhotosFrom(blocks: CosenseBlock[], alt = ""): Photo[] {
   const out: Photo[] = [];
@@ -93,23 +80,4 @@ export function allPhotosFrom(blocks: CosenseBlock[], alt = ""): Photo[] {
     else if ("children" in b) walk(b.children);
   }
   return out;
-}
-
-/**
- * The page body minus its images. The home template lifts the images into the
- * hero collage, so leaving them inline as well would show each photo twice.
- */
-export function withoutImages(blocks: CosenseBlock[]): CosenseBlock[] {
-  return blocks.filter((b) => b.type !== "image");
-}
-
-/** Drop photos that repeat an already-used image (same Gyazo id / same URL). */
-export function dedupePhotos(photos: Photo[]): Photo[] {
-  const seen = new Set<string>();
-  return photos.filter((p) => {
-    const key = GYAZO_RE.exec(p.src)?.[1] ?? p.src;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
