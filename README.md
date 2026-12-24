@@ -142,3 +142,13 @@ groups:
         role: 学士
         graduated: 2025   # 卒業した年度
 ```
+
+## ライセンス
+
+コードは [MIT License](./LICENSE) です。`theme/` の vendoring 元の [cosense-theme-lab](https://github.com/shinyaoguri/cosense-theme-lab) 由来のコードも、このリポジトリでは MIT で公開します。
+
+次のものは MIT の対象外です。
+
+- **研究室のロゴとファビコン**: すべての権利を留保します。`public/logo.svg`・`public/favicon.png` のほか、コードに埋め込まれた「d」マークの図形（`LogoMark.astro`・`Intro.astro`・`home.astro`）も含みます
+- **サイトの本文と写真**: Cosense にあり、このリポジトリには含まれません
+- **外部サービスのロゴ**（X・GitHub など）: それぞれの権利者に帰属します
