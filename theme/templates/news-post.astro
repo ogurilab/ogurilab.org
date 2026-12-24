@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { formatDate, path } from "@cosense-site-kit/theme-utils";
+import { formatDate, hidesDates, path } from "@cosense-site-kit/theme-utils";
 import PageContent from "@cosense-site-kit/theme-utils/components/PageContent.astro";
 import Backlinks from "@cosense-site-kit/theme-utils/components/Backlinks.astro";
 import Related from "@cosense-site-kit/theme-utils/components/Related.astro";
@@ -13,6 +13,8 @@ const page = entry.data;
 const publishedDay = formatDate(page.publishedAt);
 const updatedDay = formatDate(page.modifiedAt);
 const showUpdated = updatedDay && updatedDay !== publishedDay;
+// Pages tagged #no-date opt out of the date line, same as page.astro.
+const showDates = !hidesDates(page.tags ?? []);
 ---
 <Layout title={page.title} sourceUrl={page.sourceUrl} description={page.summary} image={page.image} ogType="article">
   <article data-pagefind-body>
@@ -21,8 +23,8 @@ const showUpdated = updatedDay && updatedDay !== publishedDay;
       {page.draft && <span class="draft-badge">Draft · preview only</span>}
       <h1>{page.title}</h1>
       <div class="page-meta">
-        {publishedDay && <time class="updated" datetime={page.publishedAt}>{publishedDay}</time>}
-        {showUpdated && <time class="updated" datetime={page.modifiedAt}>Updated {updatedDay}</time>}
+        {showDates && publishedDay && <time class="updated" datetime={page.publishedAt}>{publishedDay}</time>}
+        {showDates && showUpdated && <time class="updated" datetime={page.modifiedAt}>Updated {updatedDay}</time>}
       </div>
     </header>
 
