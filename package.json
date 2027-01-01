@@ -17,7 +17,7 @@
   "dependencies": {
     "@cosense-site-kit/astro": "^0.2.5",
     "@cosense-site-kit/cli": "^0.1.18",
-    "@cosense-site-kit/core": "^0.4.11",
+    "@cosense-site-kit/core": "^0.4.12",
     "@cosense-site-kit/theme-utils": "^0.5.4",
     "astro": "^7.5.3",
     "pagefind": "^1.6.0",
